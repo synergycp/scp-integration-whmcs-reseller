@@ -168,16 +168,17 @@ class WhmcsEvents
     }
 
     /**
-     * Terminate an account, logging and returning any errors that occur.
+     * Terminate an account: remove the customer's access to the server.
+     *
+     * The server itself is left alone. It belongs to the reseller, who decides
+     * separately whether to wipe or return it.
      *
      * @return string
      */
     public function terminate()
     {
         try {
-            // TODO
-            return 'Terminating servers is not yet available in this package.';
-//            return $this->doDeleteAction();
+            $this->removeCustomerAccess();
         } catch (\Exception $exc) {
             $this->logException($exc, __FUNCTION__);
 
@@ -185,6 +186,63 @@ class WhmcsEvents
         }
 
         return static::SUCCESS;
+    }
+
+    /**
+     * Remove the access this module granted to the WHMCS customer on the
+     * service's server. The reseller's own access is never touched.
+     *
+     * @throws \RuntimeException when the customer's access cannot be identified
+     *                           but other sub-clients still have access.
+     */
+    protected function removeCustomerAccess()
+    {
+        if (!$this->server->currentId()) {
+            // The service was never linked to a server.
+            return;
+        }
+
+        $server = $this->server->currentOrFail();
+        $email = $this->customerEmail();
+        $mine = [];
+        $others = 0;
+
+        // Collect first: deleting while paging through the list skips entries.
+        $accesses = $server->accesses()->where('is_primary', false)->all();
+        foreach ($accesses as $access) {
+            $client = $access->client;
+            $accessEmail = $client && isset($client->email) ? $client->email : '';
+
+            if ($email !== '' && strtolower(trim((string) $accessEmail)) === $email) {
+                $mine[] = $access;
+            } else {
+                $others++;
+            }
+        }
+
+        foreach ($mine as $access) {
+            $access->delete();
+        }
+
+        if (!$mine && $others) {
+            throw new \RuntimeException(sprintf(
+                'No SynergyCP access for %s was found on server %s, but %d other account(s) still have access. Remove the access in SynergyCP.',
+                $email !== '' ? $email : 'this customer',
+                $server->id,
+                $others
+            ));
+        }
+    }
+
+    /**
+     * @return string the WHMCS customer's email, lower-cased.
+     */
+    private function customerEmail()
+    {
+        $details = $this->config->get('clientsdetails');
+        $email = is_array($details) && isset($details['email']) ? $details['email'] : '';
+
+        return strtolower(trim((string) $email));
     }
 
     /**
@@ -287,110 +345,5 @@ class WhmcsEvents
         }
 
         return static::SUCCESS;
-    }
-
-    /**
-     * Delete the current server using the action chosen in settings.
-     * @return string
-     * @throws \Exception
-     */
-    protected function doDeleteAction()
-    {
-        try {
-            switch ($act = $this->config->option(WhmcsConfig::DELETE_ACTION)) {
-                case WhmcsConfig::DELETE_ACTION_WIPE:
-                    $server = $this->server->currentOrFail();
-
-                    try {
-                        // TODO: differentiate between auto and regular suspend.
-                        $server->autoWipe();
-                        $this->wipeProductDetails();
-
-                        return static::SUCCESS;
-                    } catch (Server\Exceptions\AutoWipeIgnored $exc) {
-                        $this->createVipTerminationTicket();
-
-                        return static::SUCCESS;
-                    }
-                    break;
-                case WhmcsConfig::DELETE_ACTION_TICKET:
-                    $this->createCancellationTicket();
-                    break;
-                default:
-                    $msg = sprintf(
-                        'Unhandled delete action: %s',
-                        $act
-                    );
-
-                    throw new \RuntimeException($msg);
-            }
-        } catch (\Exception $exc) {
-            $this->logException($exc, __FUNCTION__);
-
-            return $exc->getMessage();
-        }
-
-        return static::SUCCESS;
-    }
-
-    /**
-     * Remove the current service's product details from the database.
-     */
-    protected function wipeProductDetails()
-    {
-        $serviceId = $this->config->get('serviceid');
-        $updated = $this->database
-            ->table('tblhosting')
-            ->where('id', $serviceId)
-            ->update([
-                'domain' => '',
-                'dedicatedip' => '',
-                'assignedips' => '',
-            ])
-        ;
-
-        $this->log->activity(
-            '%s service ID: %s during termination',
-            $updated ? 'Successfully updated' : 'Failed to update',
-            $serviceId
-        );
-    }
-
-    /**
-     * Run the create cancellation ticket delete action.
-     *
-     * @throws TicketCreationFailed
-     */
-    protected function createVipTerminationTicket()
-    {
-        $message = sprintf(
-            'This is a notice that the server with billing ID %d is pending termination. We will not terminate any services on your account automatically, so this ticket will be manually reviewed before processing.',
-            $this->server->currentBillingId()
-        );
-
-        $this->ticket->create([
-            'clientid' => $this->config->get('userid'),
-            'subject' => 'Pending Server Termination',
-            'message' => $message,
-        ]);
-    }
-
-    /**
-     * Run the create cancellation ticket delete action.
-     *
-     * @throws TicketCreationFailed
-     */
-    protected function createCancellationTicket()
-    {
-        $message = sprintf(
-            'Server with billing ID %d has been terminated.',
-            $this->server->currentBillingId()
-        );
-
-        $this->ticket->create([
-            'clientid' => $this->config->get('userid'),
-            'subject' => 'Server Termination',
-            'message' => $message,
-        ]);
     }
 }
