@@ -27,9 +27,18 @@ class ApiTransport extends OriginalApiTransport {
 		return $response;
 	}
 
+	/**
+	 * Request fields whose values must never appear in the module log.
+	 *
+	 * @var array
+	 */
+	protected $sensitiveFields = ['key', 'password', 'api_key'];
+
 	protected function log($method, $url, $postData, array $headers, ApiResponse $response) {
 		$module = 'synergycpreseller'; // TODO: define in Whmcs
 		$action = 'create';
+		$replace = $this->sensitiveValues($url, $postData);
+
 		if (is_array($postData)) {
 			$postData = var_export($postData, true);
 		}
@@ -45,8 +54,47 @@ class ApiTransport extends OriginalApiTransport {
 		} catch (JsonDecodingError $exc) {
 		}
 
-		$replace = [];
-
 		$this->log->call($module, $action, $data, $raw, $respData, $replace);
+	}
+
+	/**
+	 * Collect credential values from the request so WHMCS masks them in the log.
+	 *
+	 * @param string       $url
+	 * @param string|array $postData
+	 *
+	 * @return array
+	 */
+	public function sensitiveValues($url, $postData) {
+		$values = [];
+
+		$query = parse_url($url, PHP_URL_QUERY);
+		if ($query) {
+			parse_str($query, $params);
+			$this->collectSensitive($params, $values);
+		}
+
+		if (is_string($postData) && $postData !== '') {
+			$postData = json_decode($postData, true);
+		}
+		if (is_array($postData)) {
+			$this->collectSensitive($postData, $values);
+		}
+
+		return array_values(array_unique(array_filter($values, 'strlen')));
+	}
+
+	/**
+	 * @param array $data
+	 * @param array $values
+	 */
+	private function collectSensitive(array $data, array &$values) {
+		foreach ($data as $key => $value) {
+			if (is_array($value)) {
+				$this->collectSensitive($value, $values);
+			} elseif (in_array($key, $this->sensitiveFields, true) && is_scalar($value)) {
+				$values[] = (string) $value;
+			}
+		}
 	}
 }
