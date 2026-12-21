@@ -27,3 +27,11 @@ To run a single test locally with PHP 8.3 and dependencies installed:
 ```bash
 ./vendor/bin/phpunit --filter testMethodName
 ```
+
+## Building the distribution package
+
+```bash
+./bin/export.sh
+```
+
+This builds a production-only zip and uploads it to R2. It needs the R2 credentials described at the top of the script. Pushes to `master` run it from GitHub Actions after the tests pass.
