@@ -29,8 +29,8 @@ extends OriginalApi
 
     $params = $whmcs->getParams();
     $apiKey = Arr::get($params, 'serveraccesshash');
-    $hostname = Arr::get($params, 'serverhostname');
-    $parsed = parse_url($hostname);
+    $hostname = (string) Arr::get($params, 'serverhostname', '');
+    $parsed = $hostname === '' ? [] : (parse_url($hostname) ?: []);
     $path = Arr::get($parsed, 'path', '');
     $host = Arr::get($parsed, 'host', '');
     $default_scheme = Arr::get($params, 'serversecure', false) ? 'https' : 'http';
@@ -44,7 +44,9 @@ extends OriginalApi
       $host .= '/';
     }
 
-    $url = sprintf('%s://%s%s', $scheme, $host, $path);
+    // A WHMCS server with no hostname is not linked to SynergyCP; call()
+    // reports that instead of sending requests to an empty host.
+    $url = $hostname === '' ? '' : sprintf('%s://%s%s', $scheme, $host, $path);
 
     parent::__construct($url, $apiKey);
 

@@ -1,34 +1,49 @@
 {
-	"name": "synergycp/scp-integration-whmcs-reseller",
-	"description": "Synergy Control Panel WHMCS Reseller",
-	"keywords": ["Synergy", "Server", "Control", "Panel", "Dedicated", "Reseller", "WHMCS"],
-	"license": "none",
-	"type": "project",
-	"require": {
-	},
-	"require-dev": {
-    "phpunit/phpunit": "^8.0"
-	},
-	"repositories": [],
-	"autoload": {
-		"classmap": [
+    "name": "synergycp/scp-integration-whmcs-reseller",
+    "description": "Synergy Control Panel WHMCS Reseller",
+    "keywords": [
+        "Synergy",
+        "Server",
+        "Control",
+        "Panel",
+        "Dedicated",
+        "Reseller",
+        "WHMCS"
+    ],
+    "license": "none",
+    "type": "project",
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5",
+        "illuminate/database": "^11.0"
+    },
+    "repositories": [],
+    "autoload": {
+        "classmap": [
             "bootstrap/autoload.php"
-		],
-		"psr-4": {
-			"Scp\\": "Scp/src",
+        ],
+        "psr-4": {
+            "Scp\\": "Scp/src",
             "Scp\\WhmcsReseller\\": "src"
-		}
-	},
-	"scripts": {
-    "test": "bin/test.sh",
-		"post-install-cmd": [
-		],
-		"post-update-cmd": [
-		],
-		"post-create-project-cmd": [
-		]
-	},
-	"config": {
-		"preferred-install": "dist"
-	}
+        }
+    },
+    "autoload-dev": {
+        "classmap": [
+            "src/TestCase.php"
+        ]
+    },
+    "scripts": {
+        "test": "bin/test.sh",
+        "post-install-cmd": [],
+        "post-update-cmd": [],
+        "post-create-project-cmd": []
+    },
+    "config": {
+        "preferred-install": "dist",
+        "platform": {
+            "php": "8.3.0"
+        }
+    }
 }

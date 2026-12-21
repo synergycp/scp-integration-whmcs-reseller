@@ -3,7 +3,7 @@
  1. Download and extract the WHMCS integration [here](https://install.synergycp.com/bm/integration/whmcs/synergycpreseller.zip).
  2. Copy the entire directory via FTP, SCP, etc. to `/<WHMCS_PATH>/modules/servers/synergycpreseller/`
  3. Go to SynergyCP > Account drop down (top right) > API Keys.
- 4. Create an API Key for the Integration, and copy the key.
+ 4. Create an API Key for your account, and copy the key.
  5. Go to WHMCS Admin > Setup (Top nav) > Products/Services > Servers
  6. Add New Server
      - Name: SynergyCP

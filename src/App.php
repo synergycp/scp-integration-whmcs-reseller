@@ -258,7 +258,7 @@ class App {
 	protected function getDependencies(array $parameters, array $primitives = []) {
 		$dependencies = [];
 		foreach ($parameters as $parameter) {
-			$dependency = $parameter->getClass();
+			$dependency = $this->parameterClassName($parameter);
 			// If the class is null, it means the dependency is a string or some other
 			// primitive type which we can not resolve since it is not a class and
 			// we will just bomb out with an error since we have no-where to go.
@@ -273,6 +273,32 @@ class App {
 
 		return $dependencies;
 	}
+
+	/**
+	 * Class name a constructor parameter is type-hinted with, or null for
+	 * untyped and builtin parameters.
+	 *
+	 * @param \ReflectionParameter $parameter
+	 *
+	 * @return string|null
+	 */
+	protected function parameterClassName(\ReflectionParameter $parameter) {
+		$type = $parameter->getType();
+
+		if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
+			return null;
+		}
+
+		$name = $type->getName();
+		$class = $parameter->getDeclaringClass();
+
+		if ($class && $name === 'self') {
+			return $class->getName();
+		}
+
+		return $name;
+	}
+
 	/**
 	 * Resolve a non-class hinted dependency.
 	 *
@@ -301,7 +327,7 @@ class App {
 	 */
 	protected function resolveClass(\ReflectionParameter $parameter) {
 		try {
-			return $this->make($parameter->getClass()->name);
+			return $this->make($this->parameterClassName($parameter));
 		}
 		// If we can not resolve the class instance, we will check to see if the value
 		// is optional, and if it is we will return the optional parameter value as
@@ -363,7 +389,7 @@ class App {
 			$dependencies[] = $parameters[$parameter->name];
 			unset($parameters[$parameter->name]);
 		} elseif ($parameter->getClass()) {
-			$dependencies[] = $this->make($parameter->getClass()->name);
+			$dependencies[] = $this->make($this->parameterClassName($parameter));
 		} elseif ($parameter->isDefaultValueAvailable()) {
 			$dependencies[] = $parameter->getDefaultValue();
 		}
